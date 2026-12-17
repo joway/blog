@@ -1,0 +1,676 @@
+<!doctype html><html lang=zh-CN><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark"><meta name=theme-color media="(prefers-color-scheme: light)" content="#ffffff"><meta name=theme-color media="(prefers-color-scheme: dark)" content="#1a1a1a"><meta name=author content="Joway"><meta property="og:url" content="https://blog.joway.io/posts/how-muse-works/"><link rel=canonical href=https://blog.joway.io/posts/how-muse-works/><link rel=apple-touch-icon href=/logo.png><link rel=icon href=/logo.png><link rel=alternate type=application/rss+xml href=https://blog.joway.io/index.xml title="Random Thoughts"><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","articleSection":"AI","author":{"@type":"Person","name":"Joway","url":"https://joway.io/"},"dateModified":"2026-12-18T01:50:34+08:00","datePublished":"2026-12-16T00:00:00Z","description":" 本文根据 2026-12-16 的 Muse 版本撰写 本文基于网络公开资料和逆向客户端分析，不一定完全符合 Meta 内部实际实现 本文文字部分纯手工撰写，图表部分由 AI 根据分析生成 在 Muse 出来前，其实我已经在 Personal Agent 方面做了一些研究和工作，但是当时更多是在工程上，而非产品层面。在那个时间点，事实上，我觉得大部分人心中对一个 Personal Agent 的产品形态是没有概念的，在当时，最流行的做法是，给一个普通的 Agent Loop 一个独立的电脑，再加上一些零零碎碎的业务功能，比如能接入 Telegram，能富文本展示一些对话消息，能主动提醒用户一些事情。从这些粗面来看，其实各家 Personal Agent 差异都不大。\n","headline":"Muse 解密：围绕安全设计的 Personal Agent 架构","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"Random Thoughts","url":"https://blog.joway.io/"},"keywords":[],"mainEntityOfPage":{"@id":"https://blog.joway.io/posts/how-muse-works/","@type":"WebPage"},"name":"Muse 解密：围绕安全设计的 Personal Agent 架构","publisher":{"@type":"Person","name":"Joway","url":"https://joway.io/"},"url":"https://blog.joway.io/posts/how-muse-works/"}</script><title>Muse 解密：围绕安全设计的 Personal Agent 架构 · Random Thoughts</title><meta property="og:title" content="Muse 解密：围绕安全设计的 Personal Agent 架构"><meta property="og:type" content="article"><meta property="og:description" content=" 本文根据 2026-12-16 的 Muse 版本撰写 本文基于网络公开资料和逆向客户端分析，不一定完全符合 Meta 内部实际实现 本文文字部分纯手工撰写，图表部分由 AI 根据分析生成 在 Muse 出来前，其实我已经在 Personal Agent 方面做了一些研究和工作，但是当时更多是在工程上，而非产品层面。 …"><meta name=description content=" 本文根据 2026-12-16 的 Muse 版本撰写 本文基于网络公开资料和逆向客户端分析，不一定完全符合 Meta 内部实际实现 本文文字部分纯手工撰写，图表部分由 AI 根据分析生成 在 Muse 出来前，其实我已经在 Personal Agent 方面做了一些研究和工作，但是当时更多是在工程上，而非产品层面。 …"><meta property="og:locale" content="zh_CN"><meta property="og:site_name" content="Random Thoughts"><meta name=robots content="index, follow, max-image-preview:large"><meta property="article:published_time" content="2026-12-16T00:00:00Z"><meta property="article:modified_time" content="2026-12-18T01:50:34+08:00"><meta property="article:author" content="https://joway.io/"><meta property="article:section" content="AI"><meta property="og:image" content="https://blog.joway.io/logo.png"><meta name=twitter:card content="summary"><meta name=twitter:title content="Muse 解密：围绕安全设计的 Personal Agent 架构"><meta name=twitter:description content=" 本文根据 2026-12-16 的 Muse 版本撰写 本文基于网络公开资料和逆向客户端分析，不一定完全符合 Meta 内部实际实现 本文文字部分纯手工撰写，图表部分由 AI 根据分析生成 在 Muse 出来前，其实我已经在 Personal Agent 方面做了一些研究和工作，但是当时更多是在工程上，而非产品层面。 …"><meta name=twitter:image content="https://blog.joway.io/logo.png"><style>@font-face{font-family:bree serif;font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/BreeSerif-Regular.woff2)format("woff2")}@font-face{font-family:bungee shade;font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/BungeeShade-Regular.woff2)format("woff2")}:root{--bg-color:#ffffff;--text-color:#000000;--link-color:#000000;--border-color:#482936;--secondary-text:#666666;--code-bg:#f6f8fa;--blockquote-color:#57606a;--blockquote-border:#d0d7de;--disqus-bg:white}[data-theme=dark]{--bg-color:#1a1a1a;--text-color:#e0e0e0;--link-color:#b0b0b0;--border-color:#8b5a7a;--secondary-text:#aaaaaa;--code-bg:#2d2d2d;--blockquote-color:#a0a0a0;--blockquote-border:#404040;--disqus-bg:#1a1a1a}body{font-family:bree serif,sans-serif;-webkit-font-smoothing:antialiased;margin:0 20px;background-color:var(--bg-color);color:var(--text-color)}article{max-width:800px;margin-left:auto;margin-right:auto}a{color:var(--link-color);text-decoration:none}a:hover{font-weight:600;text-decoration:underline}.post-ads{margin:50px 0}.markdown-body{font-size:18px;max-width:100%}.markdown-body a{text-decoration:underline;text-decoration-color:var(--link-color)}.markdown-body blockquote{margin:0;padding:0 1em;color:var(--blockquote-color);border-left:.25em solid var(--blockquote-border)}.markdown-body pre{padding:16px;overflow:auto;border-radius:10px;background-color:var(--code-bg)}.markdown-body code{padding:.2em .4em;font-size:85%;background-color:var(--code-bg);border-radius:6px}.markdown-body table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;border-spacing:0;margin:1em 0;font-size:.9em}.markdown-body th,.markdown-body td{border:1px solid var(--blockquote-border);padding:6px 13px;text-align:left}.markdown-body th{font-weight:700;background-color:var(--code-bg)}.markdown-body tr:nth-child(2n) td{background-color:var(--code-bg)}.markdown-body pre>code{padding:0;font-size:100%;background-color:var(--code-bg);border:0}.site-date-catalog{font-size:2rem}.header-title{font-size:2rem;font-weight:700;margin:32px 0 0;font-family:bungee shade,sans-serif}.header-title a{text-decoration:none}.header-subtitle{color:var(--secondary-text)}.header-items{margin:10px 0}.header-item{margin:0 5px}.header-item-left{margin-left:5px;margin-right:auto}.header-line{width:100%;border-width:2px;border-color:var(--border-color);border-style:solid none none none}.lang-switch{font-weight:600}.theme-toggle{background:0 0;border:none;color:var(--link-color);cursor:pointer;font-weight:600;font-size:inherit;padding:0}.theme-toggle:hover{font-weight:800}#posts-list{min-height:600px}.posts-line{font-size:1.2rem;margin:12px 0}.posts-categories{font-size:.8rem;margin:auto;text-align:center}.posts-category{padding:3px 0;border:var(--text-color)2px solid;border-radius:5px}.site-footer{margin-top:50px}.site-footer-item{margin-right:12px}.post-header{margin-bottom:50px}.post-title{font-size:2rem;font-weight:600}.post-tags{display:inline;font-weight:600;padding:2px 5px;margin-right:6px;border:var(--text-color)2px solid;border-radius:5px}.post-date{font-weight:800;font-style:italic}.post-author{float:right;font-weight:600}.page-content{min-height:60%}.post-content{margin-bottom:50px}.post-content p{hyphens:auto;line-height:1.8;text-justify:ideographic;margin-bottom:1em}.post-content img{max-width:100%;height:auto;display:block;margin-right:auto;margin-top:6px}.post-content .post-gallery{display:flex;flex-wrap:wrap;gap:6px}.post-content .post-gallery img{margin-right:auto;margin-top:auto;width:calc(50% - 3px)}.related-content{border-width:3px;border-style:solid;border-color:var(--text-color);padding:0 10px;margin-bottom:50px;margin-top:100px}.related-content li{margin:5px 0}.taxonomy-term{font-size:3rem}.gallery-img{text-align:center}.gallery-img img{max-width:100%;height:auto}.gallery-img span{text-align:center}.gallery-img-desc{font-size:.8em;font-weight:800}#disqus_thread{position:relative}#disqus_thread:after{content:"";display:block;height:55px;width:100%;position:absolute;bottom:0;background:var(--disqus-bg)}@media screen and (max-width:600px){.posts-line{font-size:16px}.markdown-body{font-size:16px}.post-title{font-size:2rem}.post-content p{letter-spacing:.05em}.post-content .post-gallery img{width:100%}}@media screen and (max-width:48em){.posts-category{display:none}}</style><style>.container,.container-fluid{margin-right:auto;margin-left:auto}.container-fluid{padding-right:2rem;padding-left:2rem}.row{box-sizing:border-box;display:-webkit-box;display:-ms-flexbox;display:flex;-webkit-box-flex:0;-ms-flex:0 1 auto;flex:initial;-webkit-box-orient:horizontal;-webkit-box-direction:normal;-ms-flex-direction:row;flex-direction:row;-ms-flex-wrap:wrap;flex-wrap:wrap;margin-right:-.5rem;margin-left:-.5rem}.row.reverse{-webkit-box-orient:horizontal;-webkit-box-direction:reverse;-ms-flex-direction:row-reverse;flex-direction:row-reverse}.col.reverse{-webkit-box-orient:vertical;-webkit-box-direction:reverse;-ms-flex-direction:column-reverse;flex-direction:column-reverse}.col-xs,.col-xs-1,.col-xs-10,.col-xs-11,.col-xs-12,.col-xs-2,.col-xs-3,.col-xs-4,.col-xs-5,.col-xs-6,.col-xs-7,.col-xs-8,.col-xs-9,.col-xs-offset-0,.col-xs-offset-1,.col-xs-offset-10,.col-xs-offset-11,.col-xs-offset-12,.col-xs-offset-2,.col-xs-offset-3,.col-xs-offset-4,.col-xs-offset-5,.col-xs-offset-6,.col-xs-offset-7,.col-xs-offset-8,.col-xs-offset-9{box-sizing:border-box;-webkit-box-flex:0;-ms-flex:0 0 auto;flex:none;padding-right:.5rem;padding-left:.5rem}.col-xs{-webkit-box-flex:1;-ms-flex-positive:1;flex-grow:1;-ms-flex-preferred-size:0;flex-basis:0;max-width:100%}.col-xs-1{-ms-flex-preferred-size:8.33333333%;flex-basis:8.33333333%;max-width:8.33333333%}.col-xs-2{-ms-flex-preferred-size:16.66666667%;flex-basis:16.66666667%;max-width:16.66666667%}.col-xs-3{-ms-flex-preferred-size:25%;flex-basis:25%;max-width:25%}.col-xs-4{-ms-flex-preferred-size:33.33333333%;flex-basis:33.33333333%;max-width:33.33333333%}.col-xs-5{-ms-flex-preferred-size:41.66666667%;flex-basis:41.66666667%;max-width:41.66666667%}.col-xs-6{-ms-flex-preferred-size:50%;flex-basis:50%;max-width:50%}.col-xs-7{-ms-flex-preferred-size:58.33333333%;flex-basis:58.33333333%;max-width:58.33333333%}.col-xs-8{-ms-flex-preferred-size:66.66666667%;flex-basis:66.66666667%;max-width:66.66666667%}.col-xs-9{-ms-flex-preferred-size:75%;flex-basis:75%;max-width:75%}.col-xs-10{-ms-flex-preferred-size:83.33333333%;flex-basis:83.33333333%;max-width:83.33333333%}.col-xs-11{-ms-flex-preferred-size:91.66666667%;flex-basis:91.66666667%;max-width:91.66666667%}.col-xs-12{-ms-flex-preferred-size:100%;flex-basis:100%;max-width:100%}.col-xs-offset-0{margin-left:0}.col-xs-offset-1{margin-left:8.33333333%}.col-xs-offset-2{margin-left:16.66666667%}.col-xs-offset-3{margin-left:25%}.col-xs-offset-4{margin-left:33.33333333%}.col-xs-offset-5{margin-left:41.66666667%}.col-xs-offset-6{margin-left:50%}.col-xs-offset-7{margin-left:58.33333333%}.col-xs-offset-8{margin-left:66.66666667%}.col-xs-offset-9{margin-left:75%}.col-xs-offset-10{margin-left:83.33333333%}.col-xs-offset-11{margin-left:91.66666667%}.start-xs{-webkit-box-pack:start;-ms-flex-pack:start;justify-content:flex-start;text-align:start}.center-xs{-webkit-box-pack:center;-ms-flex-pack:center;justify-content:center;text-align:center}.end-xs{-webkit-box-pack:end;-ms-flex-pack:end;justify-content:flex-end;text-align:end}.top-xs{-webkit-box-align:start;-ms-flex-align:start;align-items:flex-start}.middle-xs{-webkit-box-align:center;-ms-flex-align:center;align-items:center}.bottom-xs{-webkit-box-align:end;-ms-flex-align:end;align-items:flex-end}.around-xs{-ms-flex-pack:distribute;justify-content:space-around}.between-xs{-webkit-box-pack:justify;-ms-flex-pack:justify;justify-content:space-between}.first-xs{-webkit-box-ordinal-group:0;-ms-flex-order:-1;order:-1}.last-xs{-webkit-box-ordinal-group:2;-ms-flex-order:1;order:1}@media only screen and (min-width:48em){.container{width:49rem}.col-sm,.col-sm-1,.col-sm-10,.col-sm-11,.col-sm-12,.col-sm-2,.col-sm-3,.col-sm-4,.col-sm-5,.col-sm-6,.col-sm-7,.col-sm-8,.col-sm-9,.col-sm-offset-0,.col-sm-offset-1,.col-sm-offset-10,.col-sm-offset-11,.col-sm-offset-12,.col-sm-offset-2,.col-sm-offset-3,.col-sm-offset-4,.col-sm-offset-5,.col-sm-offset-6,.col-sm-offset-7,.col-sm-offset-8,.col-sm-offset-9{box-sizing:border-box;-webkit-box-flex:0;-ms-flex:0 0 auto;flex:none;padding-right:.5rem;padding-left:.5rem}.col-sm{-webkit-box-flex:1;-ms-flex-positive:1;flex-grow:1;-ms-flex-preferred-size:0;flex-basis:0;max-width:100%}.col-sm-1{-ms-flex-preferred-size:8.33333333%;flex-basis:8.33333333%;max-width:8.33333333%}.col-sm-2{-ms-flex-preferred-size:16.66666667%;flex-basis:16.66666667%;max-width:16.66666667%}.col-sm-3{-ms-flex-preferred-size:25%;flex-basis:25%;max-width:25%}.col-sm-4{-ms-flex-preferred-size:33.33333333%;flex-basis:33.33333333%;max-width:33.33333333%}.col-sm-5{-ms-flex-preferred-size:41.66666667%;flex-basis:41.66666667%;max-width:41.66666667%}.col-sm-6{-ms-flex-preferred-size:50%;flex-basis:50%;max-width:50%}.col-sm-7{-ms-flex-preferred-size:58.33333333%;flex-basis:58.33333333%;max-width:58.33333333%}.col-sm-8{-ms-flex-preferred-size:66.66666667%;flex-basis:66.66666667%;max-width:66.66666667%}.col-sm-9{-ms-flex-preferred-size:75%;flex-basis:75%;max-width:75%}.col-sm-10{-ms-flex-preferred-size:83.33333333%;flex-basis:83.33333333%;max-width:83.33333333%}.col-sm-11{-ms-flex-preferred-size:91.66666667%;flex-basis:91.66666667%;max-width:91.66666667%}.col-sm-12{-ms-flex-preferred-size:100%;flex-basis:100%;max-width:100%}.col-sm-offset-0{margin-left:0}.col-sm-offset-1{margin-left:8.33333333%}.col-sm-offset-2{margin-left:16.66666667%}.col-sm-offset-3{margin-left:25%}.col-sm-offset-4{margin-left:33.33333333%}.col-sm-offset-5{margin-left:41.66666667%}.col-sm-offset-6{margin-left:50%}.col-sm-offset-7{margin-left:58.33333333%}.col-sm-offset-8{margin-left:66.66666667%}.col-sm-offset-9{margin-left:75%}.col-sm-offset-10{margin-left:83.33333333%}.col-sm-offset-11{margin-left:91.66666667%}.start-sm{-webkit-box-pack:start;-ms-flex-pack:start;justify-content:flex-start;text-align:start}.center-sm{-webkit-box-pack:center;-ms-flex-pack:center;justify-content:center;text-align:center}.end-sm{-webkit-box-pack:end;-ms-flex-pack:end;justify-content:flex-end;text-align:end}.top-sm{-webkit-box-align:start;-ms-flex-align:start;align-items:flex-start}.middle-sm{-webkit-box-align:center;-ms-flex-align:center;align-items:center}.bottom-sm{-webkit-box-align:end;-ms-flex-align:end;align-items:flex-end}.around-sm{-ms-flex-pack:distribute;justify-content:space-around}.between-sm{-webkit-box-pack:justify;-ms-flex-pack:justify;justify-content:space-between}.first-sm{-webkit-box-ordinal-group:0;-ms-flex-order:-1;order:-1}.last-sm{-webkit-box-ordinal-group:2;-ms-flex-order:1;order:1}}@media only screen and (min-width:64em){.container{width:65rem}.col-md,.col-md-1,.col-md-10,.col-md-11,.col-md-12,.col-md-2,.col-md-3,.col-md-4,.col-md-5,.col-md-6,.col-md-7,.col-md-8,.col-md-9,.col-md-offset-0,.col-md-offset-1,.col-md-offset-10,.col-md-offset-11,.col-md-offset-12,.col-md-offset-2,.col-md-offset-3,.col-md-offset-4,.col-md-offset-5,.col-md-offset-6,.col-md-offset-7,.col-md-offset-8,.col-md-offset-9{box-sizing:border-box;-webkit-box-flex:0;-ms-flex:0 0 auto;flex:none;padding-right:.5rem;padding-left:.5rem}.col-md{-webkit-box-flex:1;-ms-flex-positive:1;flex-grow:1;-ms-flex-preferred-size:0;flex-basis:0;max-width:100%}.col-md-1{-ms-flex-preferred-size:8.33333333%;flex-basis:8.33333333%;max-width:8.33333333%}.col-md-2{-ms-flex-preferred-size:16.66666667%;flex-basis:16.66666667%;max-width:16.66666667%}.col-md-3{-ms-flex-preferred-size:25%;flex-basis:25%;max-width:25%}.col-md-4{-ms-flex-preferred-size:33.33333333%;flex-basis:33.33333333%;max-width:33.33333333%}.col-md-5{-ms-flex-preferred-size:41.66666667%;flex-basis:41.66666667%;max-width:41.66666667%}.col-md-6{-ms-flex-preferred-size:50%;flex-basis:50%;max-width:50%}.col-md-7{-ms-flex-preferred-size:58.33333333%;flex-basis:58.33333333%;max-width:58.33333333%}.col-md-8{-ms-flex-preferred-size:66.66666667%;flex-basis:66.66666667%;max-width:66.66666667%}.col-md-9{-ms-flex-preferred-size:75%;flex-basis:75%;max-width:75%}.col-md-10{-ms-flex-preferred-size:83.33333333%;flex-basis:83.33333333%;max-width:83.33333333%}.col-md-11{-ms-flex-preferred-size:91.66666667%;flex-basis:91.66666667%;max-width:91.66666667%}.col-md-12{-ms-flex-preferred-size:100%;flex-basis:100%;max-width:100%}.col-md-offset-0{margin-left:0}.col-md-offset-1{margin-left:8.33333333%}.col-md-offset-2{margin-left:16.66666667%}.col-md-offset-3{margin-left:25%}.col-md-offset-4{margin-left:33.33333333%}.col-md-offset-5{margin-left:41.66666667%}.col-md-offset-6{margin-left:50%}.col-md-offset-7{margin-left:58.33333333%}.col-md-offset-8{margin-left:66.66666667%}.col-md-offset-9{margin-left:75%}.col-md-offset-10{margin-left:83.33333333%}.col-md-offset-11{margin-left:91.66666667%}.start-md{-webkit-box-pack:start;-ms-flex-pack:start;justify-content:flex-start;text-align:start}.center-md{-webkit-box-pack:center;-ms-flex-pack:center;justify-content:center;text-align:center}.end-md{-webkit-box-pack:end;-ms-flex-pack:end;justify-content:flex-end;text-align:end}.top-md{-webkit-box-align:start;-ms-flex-align:start;align-items:flex-start}.middle-md{-webkit-box-align:center;-ms-flex-align:center;align-items:center}.bottom-md{-webkit-box-align:end;-ms-flex-align:end;align-items:flex-end}.around-md{-ms-flex-pack:distribute;justify-content:space-around}.between-md{-webkit-box-pack:justify;-ms-flex-pack:justify;justify-content:space-between}.first-md{-webkit-box-ordinal-group:0;-ms-flex-order:-1;order:-1}.last-md{-webkit-box-ordinal-group:2;-ms-flex-order:1;order:1}}@media only screen and (min-width:75em){.container{width:76rem}.col-lg,.col-lg-1,.col-lg-10,.col-lg-11,.col-lg-12,.col-lg-2,.col-lg-3,.col-lg-4,.col-lg-5,.col-lg-6,.col-lg-7,.col-lg-8,.col-lg-9,.col-lg-offset-0,.col-lg-offset-1,.col-lg-offset-10,.col-lg-offset-11,.col-lg-offset-12,.col-lg-offset-2,.col-lg-offset-3,.col-lg-offset-4,.col-lg-offset-5,.col-lg-offset-6,.col-lg-offset-7,.col-lg-offset-8,.col-lg-offset-9{box-sizing:border-box;-webkit-box-flex:0;-ms-flex:0 0 auto;flex:none;padding-right:.5rem;padding-left:.5rem}.col-lg{-webkit-box-flex:1;-ms-flex-positive:1;flex-grow:1;-ms-flex-preferred-size:0;flex-basis:0;max-width:100%}.col-lg-1{-ms-flex-preferred-size:8.33333333%;flex-basis:8.33333333%;max-width:8.33333333%}.col-lg-2{-ms-flex-preferred-size:16.66666667%;flex-basis:16.66666667%;max-width:16.66666667%}.col-lg-3{-ms-flex-preferred-size:25%;flex-basis:25%;max-width:25%}.col-lg-4{-ms-flex-preferred-size:33.33333333%;flex-basis:33.33333333%;max-width:33.33333333%}.col-lg-5{-ms-flex-preferred-size:41.66666667%;flex-basis:41.66666667%;max-width:41.66666667%}.col-lg-6{-ms-flex-preferred-size:50%;flex-basis:50%;max-width:50%}.col-lg-7{-ms-flex-preferred-size:58.33333333%;flex-basis:58.33333333%;max-width:58.33333333%}.col-lg-8{-ms-flex-preferred-size:66.66666667%;flex-basis:66.66666667%;max-width:66.66666667%}.col-lg-9{-ms-flex-preferred-size:75%;flex-basis:75%;max-width:75%}.col-lg-10{-ms-flex-preferred-size:83.33333333%;flex-basis:83.33333333%;max-width:83.33333333%}.col-lg-11{-ms-flex-preferred-size:91.66666667%;flex-basis:91.66666667%;max-width:91.66666667%}.col-lg-12{-ms-flex-preferred-size:100%;flex-basis:100%;max-width:100%}.col-lg-offset-0{margin-left:0}.col-lg-offset-1{margin-left:8.33333333%}.col-lg-offset-2{margin-left:16.66666667%}.col-lg-offset-3{margin-left:25%}.col-lg-offset-4{margin-left:33.33333333%}.col-lg-offset-5{margin-left:41.66666667%}.col-lg-offset-6{margin-left:50%}.col-lg-offset-7{margin-left:58.33333333%}.col-lg-offset-8{margin-left:66.66666667%}.col-lg-offset-9{margin-left:75%}.col-lg-offset-10{margin-left:83.33333333%}.col-lg-offset-11{margin-left:91.66666667%}.start-lg{-webkit-box-pack:start;-ms-flex-pack:start;justify-content:flex-start;text-align:start}.center-lg{-webkit-box-pack:center;-ms-flex-pack:center;justify-content:center;text-align:center}.end-lg{-webkit-box-pack:end;-ms-flex-pack:end;justify-content:flex-end;text-align:end}.top-lg{-webkit-box-align:start;-ms-flex-align:start;align-items:flex-start}.middle-lg{-webkit-box-align:center;-ms-flex-align:center;align-items:center}.bottom-lg{-webkit-box-align:end;-ms-flex-align:end;align-items:flex-end}.around-lg{-ms-flex-pack:distribute;justify-content:space-around}.between-lg{-webkit-box-pack:justify;-ms-flex-pack:justify;justify-content:space-between}.first-lg{-webkit-box-ordinal-group:0;-ms-flex-order:-1;order:-1}.last-lg{-webkit-box-ordinal-group:2;-ms-flex-order:1;order:1}}</style><link rel=preload href=/fonts/BreeSerif-Regular.woff2 as=font type=font/woff2 crossorigin><link rel=preload href=/fonts/BungeeShade-Regular.woff2 as=font type=font/woff2 crossorigin><script data-cfasync=false>(function(){const o="theme",e={light:"light",dark:"dark",system:"system"};function t(){return window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}function n(){return localStorage.getItem(o)}function r(){const s=n();return s&&s!==e.system?s:t()}function s(n){const s=document.documentElement;n===e.system&&(n=t()),n===e.dark?s.setAttribute("data-theme","dark"):s.removeAttribute("data-theme"),i(n)}function i(e){const t=document.getElementById("theme-toggle");t&&(t.textContent=e==="dark"?"☀️":"🌙")}function a(){i(r())}function c(){const o=n();let i;o?(i=o===e.system?t():o,s(o)):(i=t(),s(e.system))}function l(){const a=n()||e.system;let i;a===e.system?i=t()==="dark"?e.light:e.dark:a===e.dark?i=e.light:i=e.dark,localStorage.setItem(o,i),s(i)}window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){const o=n();(!o||o===e.system)&&s(e.system)}),document.readyState==="loading"?document.addEventListener("DOMContentLoaded",a):a(),window.toggleTheme=l,c()})()</script><script defer src="https://www.googletagmanager.com/gtag/js?id=G-X7BH3GLYYE"></script><script defer src=https://cdn.jsdelivr.net/gh/joway/homepage/analytics.js></script><script defer src=https://mailbike.dev/widget.js data-app=mb_live_6b2f3a85cd570022></script><script defer src=https://argos.elsetech.app/script.js data-website-id=92ece2e1-4448-4499-a252-d4a933385f36></script><script defer src=https://widget.elsetech.app/aidaily.js></script></head><body><article class="post cn" id=article><div class=row><div class=col-xs-12><div class=site-header><header><div class=header-title><a href=/>Random Thoughts</a></div><div class=header-subtitle>100% human native.</div></header><div class="row end-md header-items"><div class=header-item-left><button id=theme-toggle onclick=toggleTheme() class=theme-toggle aria-label=切换深色/浅色模式 title=切换深色/浅色模式>
+🌙</button></div><div class=header-item><a href=https://mailchi.mp/a1a0d59e7a19/joway target=_blank rel=noopener>Subscribe</a></div><div class=header-item><a href=/index.xml>RSS</a></div><div class=header-item><a href=https://x.com/jowaywang target=_blank rel=noopener>X</a></div><div class=header-item><a href=/travel>Travel</a></div><div class=header-item><a href=https://joway.io target=_blank rel=noopener>About</a></div></div><div class=row></div><div class=header-line></div></div><header class=post-header><h1 class=post-title>Muse 解密：围绕安全设计的 Personal Agent 架构</h1><div class="row post-desc"><div class=col-xs-6><time class=post-date datetime="2026-12-16 00:00:00 UTC">16 Dec 2026</time></div><div class=col-xs-6><div class=post-author><a target=_blank href=https://joway.io/>@Joway</a></div></div></div></header><div class="post-content markdown-body"><blockquote><ol><li>本文根据 2026-12-16 的 Muse 版本撰写</li><li>本文基于网络公开资料和逆向客户端分析，不一定完全符合 Meta 内部实际实现</li><li>本文文字部分纯手工撰写，图表部分由 AI 根据分析生成</li></ol></blockquote><p>在 Muse 出来前，其实我已经在 Personal Agent 方面做了一些研究和工作，但是当时更多是在工程上，而非产品层面。在那个时间点，事实上，我觉得大部分人心中对一个 Personal Agent 的产品形态是没有概念的，在当时，最流行的做法是，给一个普通的 Agent Loop 一个独立的电脑，再加上一些零零碎碎的业务功能，比如能接入 Telegram，能富文本展示一些对话消息，能主动提醒用户一些事情。从这些粗面来看，其实各家 Personal Agent 差异都不大。</p><p>但是在深入体验了 Muse 之后，我发现其中很多门道是我之前不曾设想的，不仅在产品上 Muse 有非常多的创新，在技术上，也是做了非常多有价值的探索。所以我觉得非常值得作为一个案例，深入研究。特别是在全民 AI Coding 大跃进的当下，我觉得 Muse 是少数几个我觉得完全靠 Vibe Coding 无法设计出来的产品。</p><h2 id=产品形态>产品形态</h2><h3 id=main-chat-设计>Main Chat 设计</h3><p>在用户视角，Muse 只有一个主聊天窗口，另外提供 Side Chat 作为用户主动的进行上下文隔离的 Chat。但是正常的使用情况下，绝大部分场景应该都发生在 Main Chat。所有 Chat 都共享同一套记忆。</p><p>Muse 也有 Subagent 的概念，但是 subagent 的存在目的主要是为了异步和并发执行任务，比如我丢给它 12 个信用卡账单 PDF 文件让它分析，它有可能会起 12 个 subagent 分开来读取和处理，然后汇总给 main agent ，在这个过程中，main agent 依然可以进行聊天，同时 main agent 也没有这些 subagent 中间工具调用的细节信息。另外，subagent 创建的时候，是会继承 main agent 的上下文的。</p><p>虽然底层有这些复杂的细节，但是从用户视角是完全透明的，用户体验到的就是一个普通的类似 ChatGPT 的 session，并不知道背后发生了这么多细节，特别是，去掉了传统 Agent 聊天页面的那个展示工具调用的过程信息透出，这部分信息仅仅展示在 Muse 头像底部，并用不同的 Muse 吉祥物动画来展示状态。</p><h3 id=memory-设计>Memory 设计</h3><h4 id=memory-架构>Memory 架构</h4><p>Muse 的 Memory 架构如下：</p><pre class=mermaid-diagram>
+flowchart TB
+    subgraph Sources[&#34;Information Sources&#34;]
+        Chat[&#34;Conversations&#34;]
+        Tools[&#34;Tool Results&#34;]
+        Events[&#34;External Events&#34;]
+        Feedback[&#34;User Feedback&#34;]
+    end
+
+    subgraph Write[&#34;Memory Formation&#34;]
+        Extract[&#34;Claim Extraction&#34;]
+        Verify[&#34;Evidence Verification&#34;]
+        Reconcile[&#34;Conflict Resolution&#34;]
+        Consolidate[&#34;Memory Consolidation&#34;]
+
+        Extract --&gt; Verify
+        Verify --&gt; Reconcile
+        Reconcile --&gt; Consolidate
+    end
+
+    subgraph Storage[&#34;Persistent Memory&#34;]
+        Core[&#34;MEMORY.md&#34;]
+        Daily[&#34;Daily Journals&#34;]
+        People[&#34;People and Groups&#34;]
+        Bank[&#34;Knowledge Bank&#34;]
+        Claims[(&#34;PostgreSQL Claims&#34;)]
+    end
+
+    subgraph Retrieval[&#34;Memory Retrieval&#34;]
+        Keyword[&#34;Keyword Search&#34;]
+        Vector[&#34;Vector Search&#34;]
+        Rerank[&#34;Jina Reranker&#34;]
+        Context[&#34;Context Assembly&#34;]
+
+        Keyword --&gt; Rerank
+        Vector --&gt; Rerank
+        Rerank --&gt; Context
+    end
+
+    Agent[&#34;Hatch Agent Loop&#34;]
+
+    Sources --&gt; Extract
+    Consolidate --&gt; Storage
+
+    Storage --&gt; Keyword
+    Storage --&gt; Vector
+    Core --&gt; Context
+    Context --&gt; Agent
+    Agent --&gt; Sources
+
+    style Write fill:#e0f2fe,stroke:#0284c7
+    style Storage fill:#dcfce7,stroke:#16a34a
+    style Retrieval fill:#fef3c7,stroke:#d97706
+    style Agent fill:#2563eb,color:#fff
+</pre><script data-cfasync=false type=module src=/js/mermaid-init.96fad2ba2c0e4deac4d595c623e18c4945acc0a08a080d841e3e06affbee6835.js></script><style>.markdown-body pre.mermaid-diagram{padding:0;text-align:center;background-color:initial}[data-theme=dark] .markdown-body pre.mermaid-diagram{padding:16px;background-color:#fff}</style><p>本地 Memory 文件目录如下：</p><pre class=mermaid-diagram>
+flowchart LR
+    Home[&#34;Home Directory&#34;]
+
+    Home --&gt; Profile[&#34;USER.md&#34;]
+    Home --&gt; Core[&#34;MEMORY.md&#34;]
+    Home --&gt; Memory[&#34;memory/&#34;]
+    Home --&gt; Dreams[&#34;dreams/&#34;]
+    Home --&gt; Behavior[&#34;PROACTIVE_PREFERENCES.md&#34;]
+
+    Memory --&gt; Daily[&#34;YYYY-MM-DD.md&#34;]
+    Memory --&gt; People[&#34;people/&#34;]
+    Memory --&gt; Groups[&#34;groups/&#34;]
+    Memory --&gt; Bank[&#34;bank/&#34;]
+
+    Bank --&gt; World[&#34;world.md&#34;]
+    Bank --&gt; Experience[&#34;experience.md&#34;]
+    Bank --&gt; Opinions[&#34;opinions.md&#34;]
+
+    Dreams --&gt; Alignment[&#34;ALIGNMENT_SYNTHESIS.md&#34;]
+
+    style Core fill:#2563eb,color:#fff
+    style Memory fill:#dcfce7
+    style Dreams fill:#fef3c7
+</pre><script data-cfasync=false type=module src=/js/mermaid-init.96fad2ba2c0e4deac4d595c623e18c4945acc0a08a080d841e3e06affbee6835.js></script><style>.markdown-body pre.mermaid-diagram{padding:0;text-align:center;background-color:initial}[data-theme=dark] .markdown-body pre.mermaid-diagram{padding:16px;background-color:#fff}</style><p><code>USER.md</code> 和 <code>MEMORY.md</code> 没什么好说的，就是用户画像和长期记忆。<code>Daily Journals</code> 就是一些每天的记忆日志，也是很普遍的设计。</p><p>比较特别的是这里的 <code>People and Groups</code> 记忆，这里保存了用户的社交关系，并且在上下文中额外给予了权重。我举个例子，我把我邮箱和社交网站的数据喂给它后，它一共给我在 people 下建立了 16 个目录，其中 3 个是我的亲人，还有 8 个是和我有交易往来的人，还有 5 个是网红明星。这个设计为什么非常重要？举个例子，当我周三买了一个防霉的胶水，要补墙面接缝的漏洞时，Muse 会提醒我，周五我亲人要来我家里，最好周四之前涂，因为它要24小时不能接触水。然后我再查一个脱口秀的门票时，它又会问我，要买两张还是一张，因为它可能认为我会和那个人一起看。这种体验是目前所有其他 Agent 很难给我带来的，很细节但是又非常舒适。</p><p>另外 Muse 还有一个独特的 Claims 记忆。人的 Claim 很重要，但是往往又特别容易变。比如我可能本来很爱喝咖啡，但是突然心悸了，然而我就戒掉了咖啡。如果只是存在 Markdown 文件里，有两种做法，要么你精确找到包含咖啡偏好的那个文件，然后让 LLM 自行修改它，要么你就再写一条文本描述用户现在不喜欢喝咖啡了。但无论哪种做法，对模型其实都不是很友好，维护起来也很费劲。Markdown 文件最擅长的其实是 append-only 的写入和基于 grep 的检索。所以 Muse 特地为了这种需求，建了一个 PostgreSQL 数据库，类似这种需求，可以通过数据库的方式来维护 claims 的前后关系，当前状态。比如，咖啡这个 claim 在数据库的存储大概为：</p><table><thead><tr><th>ID</th><th>Claim</th><th>Status</th><th>Supersedes</th><th>predicate</th></tr></thead><tbody><tr><td>C1</td><td>Likes coffee</td><td>Superseded</td><td>—</td><td>coffee_preference</td></tr><tr><td>C2</td><td>Drinks decaf only</td><td>Active</td><td>C1</td><td>coffee_preference</td></tr></tbody></table><p>这样就能有依赖关系的知道用户的完整 preference 变化路径了。</p><h4 id=memory-检索>Memory 检索</h4><p>Memory 的检索路径为：</p><pre class=mermaid-diagram>
+flowchart TB
+    Query[&#34;User Query&#34;]
+
+    Query --&gt; Keyword[&#34;Keyword Search&#34;]
+    Query --&gt; Embedding[&#34;Local Embedding Model&#34;]
+
+    Keyword --&gt; FTS[(&#34;PostgreSQL FTS&#34;)]
+    Embedding --&gt; Vector[(&#34;pgvector&#34;)]
+
+    FTS --&gt; Merge[&#34;Merge Candidates&#34;]
+    Vector --&gt; Merge
+
+    Merge --&gt; Reranker[&#34;Local Jina Reranker&#34;]
+    Reranker --&gt; Results[&#34;Relevant Memory Entries&#34;]
+
+    Results --&gt; Source[&#34;Read Source Context&#34;]
+    Source --&gt; Prompt[&#34;Prompt Assembly&#34;]
+    Prompt --&gt; LLM[&#34;Remote LLM&#34;]
+
+    style Embedding fill:#dcfce7
+    style Reranker fill:#dcfce7
+    style LLM fill:#ede9fe
+</pre><script data-cfasync=false type=module src=/js/mermaid-init.96fad2ba2c0e4deac4d595c623e18c4945acc0a08a080d841e3e06affbee6835.js></script><style>.markdown-body pre.mermaid-diagram{padding:0;text-align:center;background-color:initial}[data-theme=dark] .markdown-body pre.mermaid-diagram{padding:16px;background-color:#fff}</style><p>关键词检索用来快速找到直接相关的内容，向量搜索用来找到语义相关的内容，然后再合并进行重排序。Muse 基本融合了市面上所有主流的记忆存储方式，尽可能让 Agent 的记忆是全面的。</p><h4 id=memory-写入>Memory 写入</h4><p>Memory 目前有四条写入路径：</p><table><thead><tr><th>Mechanism</th><th>Trigger</th><th>Executor</th><th>Purpose</th></tr></thead><tbody><tr><td>In-session Memory</td><td>During conversation</td><td>Main Agent</td><td>即时记住重要信息</td></tr><tr><td>Memory Consolidation</td><td>Hourly, with new signals</td><td>Background Worker</td><td>提取、验证、整理和纠正记忆</td></tr><tr><td>Relationship Maintenance</td><td>Hourly</td><td>Background Worker</td><td>维护人物和群体关系</td></tr><tr><td>Dreaming</td><td>Nightly</td><td>Background Worker</td><td>反思互动，调整对用户的理解</td></tr></tbody></table><p>这些路径本身都是 Agent 工程比较通用的技术，除了维护人物关系比较新颖，其他都属于常规设计。</p><h4 id=memory-上下文工程>Memory 上下文工程</h4><p>下面是 Memory的所有文件，被注入到上下文的策略。所有独立的文件都是会被自动注入上下文开头的。</p><table><thead><tr><th>File</th><th>Purpose</th><th>Loading strategy</th></tr></thead><tbody><tr><td><code>AGENTS.md</code></td><td>Operating instructions</td><td>Automatic</td></tr><tr><td><code>SOUL.md</code></td><td>Personality and tone</td><td>Automatic</td></tr><tr><td><code>TOOLS.md</code></td><td>Tool and environment notes</td><td>Automatic</td></tr><tr><td><code>IDENTITY.md</code></td><td>Agent identity</td><td>Automatic</td></tr><tr><td><code>USER.md</code></td><td>User profile</td><td>Automatic</td></tr><tr><td><code>MEMORY.md</code></td><td>Curated long-term memory</td><td>Automatic</td></tr><tr><td><code>memory/people/INDEX.md</code></td><td>Relationship index</td><td>Partial injection</td></tr><tr><td><code>memory/people/*.md</code></td><td>Individual profiles</td><td>On demand</td></tr><tr><td><code>memory/YYYY-MM-DD.md</code></td><td>Daily memories</td><td>Retrieval</td></tr><tr><td><code>memory/bank/*.md</code></td><td>Historical knowledge</td><td>Retrieval</td></tr></tbody></table><h3 id=proactivity-设计>Proactivity 设计</h3><p>Personal Agent 的主动提醒功能是最难设计的一个功能，如果一个 Agent 给你发了三次提醒，都是你不感兴趣的内容，你大概率就会降低对它的期待，甚至直接卸载了。但是如果发了一个提醒，突然让你想起来一件差点忘记要做的重要的事情，又会让你觉得一个月就花了 20 块钱买到这个服务值了。</p><p>Proactivity 是一个非常重业务逻辑的机制，因为模型的智能不一定能很好理解，一件事情对人类的重要性差异。所以目前 Muse 针对不同类型的任务设计了不同提示词来优化用户的体验。</p><p>Proactivity 的完整流程如下：</p><pre class=mermaid-diagram>
+flowchart TB
+    subgraph Sources[&#34;Information Sources&#34;]
+        A[&#34;Conversations&#34;]
+        B[&#34;Memory and Relationships&#34;]
+        C[&#34;Connected Services&#34;]
+        D[&#34;Goals and Ongoing Tasks&#34;]
+    end
+
+    subgraph Discovery[&#34;Background Discovery&#34;]
+        E[&#34;Signal Collection&#34;]
+        F[&#34;Context Enrichment&#34;]
+        G[&#34;Candidate Generation&#34;]
+        E --&gt; F --&gt; G
+    end
+
+    subgraph Intelligence[&#34;Proactive Intelligence&#34;]
+        H[&#34;Urgency Classifier&#34;]
+        I[&#34;Evidence Verification&#34;]
+        J[&#34;Message Composer&#34;]
+        K{&#34;Worth Interrupting?&#34;}
+        H --&gt; I --&gt; J --&gt; K
+    end
+
+    subgraph Delivery[&#34;Delivery Control&#34;]
+        L[&#34;Time Window&#34;]
+        M[&#34;Notification Budget&#34;]
+        N[&#34;User Activity&#34;]
+        O[&#34;Expiration and Deduplication&#34;]
+        P{&#34;Eligible for Delivery?&#34;}
+        L --&gt; P
+        M --&gt; P
+        N --&gt; P
+        O --&gt; P
+    end
+
+    subgraph Experience[&#34;User Experience&#34;]
+        Q[&#34;Chat Message&#34;]
+        R[&#34;Push Notification&#34;]
+        S[&#34;User Feedback&#34;]
+    end
+
+    Pref[(&#34;PROACTIVE_PREFERENCES.md&#34;)]
+    Queue[(&#34;Pending Candidates&#34;)]
+    Drop[&#34;Suppress&#34;]
+
+    Sources --&gt; E
+    G --&gt; H
+
+    Pref --&gt; H
+    Pref --&gt; J
+
+    K --&gt;|Yes| Delivery
+    K --&gt;|No| Drop
+    K --&gt;|Later| Queue
+
+    P --&gt;|Yes| Q
+    P --&gt;|Wait| Queue
+    P --&gt;|Expired| Drop
+
+    Queue -.-&gt;|Reevaluate| H
+
+    Q --&gt; R
+    Q --&gt; S
+    S --&gt; Pref
+
+    style Discovery fill:#eff6ff,stroke:#2563eb
+    style Intelligence fill:#fef3c7,stroke:#d97706
+    style Delivery fill:#f0fdf4,stroke:#16a34a
+    style Experience fill:#f5f3ff,stroke:#9333ea
+    style Drop fill:#fee2e2,stroke:#ef4444
+</pre><script data-cfasync=false type=module src=/js/mermaid-init.96fad2ba2c0e4deac4d595c623e18c4945acc0a08a080d841e3e06affbee6835.js></script><style>.markdown-body pre.mermaid-diagram{padding:0;text-align:center;background-color:initial}[data-theme=dark] .markdown-body pre.mermaid-diagram{padding:16px;background-color:#fff}</style><h4 id=proactive_preferencesmd>PROACTIVE_PREFERENCES.md</h4><p>每个用户有自己独立的提醒偏好管理，比如有些人认为老婆相关的信息必须高优提醒。</p><h4 id=urgency-classifier>Urgency Classifier</h4><p>Muse 会把候选事件分成四个级别：</p><table><thead><tr><th>Level</th><th>Meaning</th><th>Example</th></tr></thead><tbody><tr><td>Suppress</td><td>Ignore</td><td>广告、问卷、普通订单回执</td></tr><tr><td>Normal</td><td>Useful but not urgent</td><td>关注的商品降价</td></tr><tr><td>High</td><td>Time-sensitive</td><td>明天的会议发生冲突</td></tr><tr><td>Urgent</td><td>Immediate attention required</td><td>即将起飞的航班突然取消</td></tr></tbody></table><h4 id=evidence-verification>Evidence Verification</h4><p>提醒在发送之前也需要验证是否真的有必要，比如有两封邮件，一个是预定酒店，一个是取消酒店。如果没有进行事实校验，就容易发出失效的提醒。</p><h4 id=notification-budget>Notification Budget</h4><p>提醒需要设置 Budget，每次提醒都会消耗 Budget，并且随着时间间隔增加，Budget 也应该增加。</p><h2 id=agent-架构>Agent 架构</h2><p>Muse 的 Agent Loop 本体运行在一个用户专属的 24 小时运行的 VM，这种技术选型的缺点非常明显，就是成本非常高，且用户自己的个人 VM 需要持续在线，另外，VM 内部也要做到非常好的健壮性设计，不能让 Agent 可以随意搞坏环境（自己玩过 openclaw 的人应该都有环境被搞坏的经历）。另一种技术路线就是把 Agent Loop 搬到服务端，用户的沙箱仅作为一个运行时启动的外挂工具，这样成本可以做到非常低。Meta 依然选择用这种偏重资产的方案，我认为这里有一个最重要的产品思考和价值观是，「对于 Personal Agent 最重要的是什么」？</p><p>对于很多人来说，一个能够接入个人历史所有邮件的系统，是不允许存在任何泄漏用户隐私的可能性的。任何一个 Personal Agent，无论产品做得再好，一旦发生一次用户隐私泄露问题，这个产品就会从地球上消失了。且不说还会伴随着巨额的赔偿问题。所以 Muse 的大部分工程复杂度，都是在专注于解决安全问题。如果不考虑安全性问题，今天再搞一个 OpenMuse 其实是分分钟的事情，但是它的安全基础，是小公司很难短时间抄袭的，而且部分设计是很有技术含量的，不是 vibe coding 下就能实现的。</p><p>下面是 Muse 的整体架构图，可以看到，即便已经做到本地 VM 了，还是有大量的组件在为安全性兜底。</p><pre class=mermaid-diagram>
+flowchart TB
+    Client[&#34;Mac / iOS Client&#34;]
+
+    subgraph VM[&#34;Dedicated Cloud VM · Per User&#34;]
+        Gateway[&#34;Device Gateway&#34;]
+
+        subgraph Sandbox[&#34;Runtime Sandbox · systemd-nspawn&#34;]
+            Hatch[&#34;Hatch Daemon — Agent Loop&#34;]
+            Context[&#34;Context Manager&#34;]
+            Skills[&#34;Skills&#34;]
+            Tools[&#34;Shell / Python / CLI&#34;]
+            Subs[&#34;Subagents&#34;]
+            Files[(&#34;Workspace &amp; Memory&#34;)]
+
+            Hatch &lt;--&gt; Context
+            Hatch --&gt; Skills
+            Hatch --&gt; Tools
+            Hatch &lt;--&gt; Subs
+            Tools &lt;--&gt; Files
+            Context &lt;--&gt; Files
+        end
+
+        subgraph Services[&#34;Privileged VM Services&#34;]
+            DB[(&#34;PostgreSQL&#34;)]
+            Proxy[&#34;Inference Proxy&#34;]
+            Sentinel[&#34;Sentinel — Egress Control&#34;]
+            Auth[&#34;Authd — Credential Manager&#34;]
+            Safety[&#34;Safety Classifiers&#34;]
+            Connector[&#34;Connector Workers&#34;]
+            Browser[&#34;Browser Broker&#34;]
+        end
+
+        Gateway &lt;--&gt; Hatch
+        Hatch &lt;--&gt; DB
+        Hatch &lt;--&gt; Proxy
+        Proxy &lt;--&gt; Safety
+        Tools --&gt; Sentinel
+        Tools --&gt; Connector
+        Connector --&gt; Sentinel
+        Auth -.-&gt;|Credential Injection| Sentinel
+        Hatch &lt;--&gt; Browser
+    end
+
+    Client &lt;--&gt;|Encrypted WebSocket| Gateway
+    Proxy &lt;--&gt;|Model Inference| LLM[&#34;Meta LLM Infrastructure&#34;]
+    Sentinel &lt;--&gt;|Policy-Enforced Requests| Internet[&#34;Internet &amp; Third-Party APIs&#34;]
+    Browser &lt;--&gt; BrowserVM[&#34;Isolated Browser VM&#34;]
+
+    style VM fill:#f5f7fa,stroke:#64748b,stroke-width:2px
+    style Sandbox fill:#e0f2fe,stroke:#0284c7,stroke-width:2px
+    style Services fill:#fef3c7,stroke:#d97706,stroke-width:2px
+    style Hatch fill:#2563eb,color:#ffffff,stroke:#1d4ed8
+    style Sentinel fill:#f97316,color:#ffffff,stroke:#ea580c
+    style LLM fill:#ede9fe,stroke:#7c3aed
+</pre><script data-cfasync=false type=module src=/js/mermaid-init.96fad2ba2c0e4deac4d595c623e18c4945acc0a08a080d841e3e06affbee6835.js></script><style>.markdown-body pre.mermaid-diagram{padding:0;text-align:center;background-color:initial}[data-theme=dark] .markdown-body pre.mermaid-diagram{padding:16px;background-color:#fff}</style><h2 id=agent-infra>Agent Infra</h2><p>Muse 可以说为 Agent Infra 这个领域设置了一个全新的高度，过去的 Agent Infra 概念其实非常无聊，基本上是把后端领域过去的技术重新套了个名词再做一遍，但是 Muse 创造了很多老技术的新应用形式。另外，Meta 作为一个大公司，让我比较钦佩的一点是，这里用到的技术，其实都不算是过度设计。因为在大公司，当公司立项 All in 做一个 Personal Agent 的时候，所有各种团队管他有没有他的事，都会嗅到血腥味要跟你来合作分一杯羹，所以就可能出现大量没必要的组件。但是 Muse 的组件没有一个是不必要的，并且当你把这个 Bar 拉高后，创业公司在技术层面的竞争力就很弱了。</p><h3 id=通信安全>通信安全</h3><p>下面是一条消息从用户设备发出，到经过 Meta 的 Infra 最后到用户 VM 再返回给用户的时序图：</p><pre class=mermaid-diagram>
+sequenceDiagram
+    autonumber
+
+    participant C as Muse Client
+    participant E as Meta Edge
+    participant I as VM Ingress
+    participant H as Hatch Runtime
+    participant L as Inference Service
+
+    rect rgb(243,232,255)
+        Note over C,I: Connection Establishment
+        C-&gt;&gt;E: Establish WSS connection
+        E-&gt;&gt;I: Route to personal VM
+        C-&gt;&gt;I: Noise XX handshake via Edge
+        I--&gt;&gt;C: Handshake response
+        Note over C,I: Derive directional session keys
+    end
+
+    rect rgb(224,242,254)
+        Note over C,H: User Message
+        C-&gt;&gt;C: Serialize message
+        C-&gt;&gt;C: Encrypt with Noise
+        C-&gt;&gt;E: Encrypted request
+        E-&gt;&gt;I: Forward ciphertext
+        I-&gt;&gt;I: Authenticate and decrypt
+        I-&gt;&gt;H: Plaintext via Unix socket
+        H-&gt;&gt;H: Persist message in PostgreSQL
+        H--&gt;&gt;I: Processing status
+        I--&gt;&gt;E: Encrypted status
+        E--&gt;&gt;C: Forward encrypted status
+        C-&gt;&gt;C: Decrypt and show typing indicator
+    end
+
+    rect rgb(220,252,231)
+        Note over H,L: Agent Execution
+        H-&gt;&gt;H: Retrieve relevant memories
+        H-&gt;&gt;H: Assemble model context
+        H-&gt;&gt;L: Request via inference proxy
+        L--&gt;&gt;H: Model output stream
+
+        opt Tool execution required
+            H-&gt;&gt;H: Check permissions
+            H-&gt;&gt;H: Execute tools
+            H-&gt;&gt;H: Append tool results
+            H-&gt;&gt;L: Next inference request
+            L--&gt;&gt;H: Model output stream
+        end
+    end
+
+    rect rgb(255,247,237)
+        Note over C,H: Streaming Response
+        loop Response events
+            H-&gt;&gt;I: Response delta
+            I-&gt;&gt;I: Encrypt with Noise
+            I-&gt;&gt;E: Encrypted frame
+            E-&gt;&gt;C: Forward ciphertext
+            C-&gt;&gt;C: Authenticate and decrypt
+            C-&gt;&gt;C: Render message
+        end
+        H-&gt;&gt;H: Finalize conversation state
+        H--&gt;&gt;C: Encrypted completion via Ingress and Edge
+    end
+</pre><script data-cfasync=false type=module src=/js/mermaid-init.96fad2ba2c0e4deac4d595c623e18c4945acc0a08a080d841e3e06affbee6835.js></script><style>.markdown-body pre.mermaid-diagram{padding:0;text-align:center;background-color:initial}[data-theme=dark] .markdown-body pre.mermaid-diagram{padding:16px;background-color:#fff}</style><p>可以看到，在基本的 TLS 加密之前，Muse 还增加了一层 Noise 应用层加密，密钥保存在用户自己的 VM 里。所以在通信的中间层，用户的信息是加密的。</p><h3 id=vm-内的容器隔离>VM 内的容器隔离</h3><p>一般的设计上，每个人有一个自己独占的 VM 已经可以算是比较安全的隔离了，但是 Muse 在 VM 之内，还有一层容器隔离：</p><pre class=mermaid-diagram>
+flowchart TB
+    subgraph Host[&#34;Physical Server&#34;]
+        Hypervisor[&#34;Cloud Hypervisor&#34;]
+
+        subgraph VM1[&#34;User A · Personal VM&#34;]
+            Kernel[&#34;Linux Kernel&#34;]
+
+            subgraph Container[&#34;Runtime Container · systemd-nspawn&#34;]
+                Agent[&#34;Hatch Agent Loop&#34;]
+                Shell[&#34;Shell / Python&#34;]
+                Skills[&#34;Custom Skills&#34;]
+                Files[&#34;Workspace&#34;]
+                Sub[&#34;Subagents&#34;]
+
+                Agent --&gt; Shell
+                Agent --&gt; Skills
+                Agent --&gt; Sub
+                Shell --&gt; Files
+            end
+
+            subgraph Protected[&#34;Protected VM Services&#34;]
+                Auth[&#34;Credential Vault&#34;]
+                Sentinel[&#34;Sentinel&#34;]
+                DB[(&#34;PostgreSQL&#34;)]
+                Proxy[&#34;Inference Proxy&#34;]
+                Safety[&#34;Safety Classifiers&#34;]
+                Ingress[&#34;Ingress Proxy&#34;]
+            end
+
+            Container &lt;--&gt;|Restricted IPC| Protected
+            Kernel --- Container
+            Kernel --- Protected
+        end
+
+        subgraph VM2[&#34;User B · Personal VM&#34;]
+            Kernel2[&#34;Linux Kernel&#34;]
+            Runtime2[&#34;Agent Container&#34;]
+            Services2[&#34;Protected Services&#34;]
+            Kernel2 --- Runtime2
+            Kernel2 --- Services2
+        end
+
+        Hypervisor --- Kernel
+        Hypervisor --- Kernel2
+    end
+
+    style Host fill:#f8fafc,stroke:#64748b
+    style VM1 fill:#eff6ff,stroke:#2563eb,stroke-width:2px
+    style VM2 fill:#eff6ff,stroke:#2563eb,stroke-width:2px
+    style Container fill:#fee2e2,stroke:#ef4444,stroke-width:2px
+    style Protected fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+</pre><script data-cfasync=false type=module src=/js/mermaid-init.96fad2ba2c0e4deac4d595c623e18c4945acc0a08a080d841e3e06affbee6835.js></script><style>.markdown-body pre.mermaid-diagram{padding:0;text-align:center;background-color:initial}[data-theme=dark] .markdown-body pre.mermaid-diagram{padding:16px;background-color:#fff}</style><p>Container 用的是类似 Docker 的 <code>systemd-nspawn</code> 技术，本质和 Docker 的差别不大，但它是由 systemd 管理的更接近操作系统原生的方式。</p><p>之所以要额外再加这一层容器隔离，是因为在这种个人 VM 架构下，用户所有隐私数据都是保存在本地的，而 Agent Loop 的运行过程其实是很难可信的，有可能被外部攻击产出恶意代码，所以 Agent Loop 本身的执行也是要被隔离开来的。</p><h4 id=容器-root-权限隔离>容器 Root 权限隔离</h4><p>这一层用的是 Linux User Namespace 提供的隔离机制，虽然 Agent 容器里看到的是 root 权限，但是在 VM 侧依然是普通用户。</p><h4 id=容器文件系统隔离>容器文件系统隔离</h4><pre class=mermaid-diagram>
+flowchart LR
+    subgraph Container[&#34;Container Filesystem&#34;]
+        A[&#34;/home/hatch&#34;]
+        B[&#34;/workspace&#34;]
+        C[&#34;/opt/hatch&#34;]
+        D[&#34;/tmp&#34;]
+    end
+
+    subgraph VM[&#34;VM Filesystem&#34;]
+        E[&#34;User Workspace&#34;]
+        F[&#34;Tool Images&#34;]
+        G[&#34;OAuth Credentials&#34;]
+        H[&#34;PostgreSQL Data&#34;]
+        I[&#34;Security Configuration&#34;]
+    end
+
+    A --&gt;|Mounted| E
+    B --&gt;|Mounted| E
+    C --&gt;|Read-only| F
+
+    style G fill:#fee2e2
+    style H fill:#fee2e2
+    style I fill:#fee2e2
+</pre><script data-cfasync=false type=module src=/js/mermaid-init.96fad2ba2c0e4deac4d595c623e18c4945acc0a08a080d841e3e06affbee6835.js></script><style>.markdown-body pre.mermaid-diagram{padding:0;text-align:center;background-color:initial}[data-theme=dark] .markdown-body pre.mermaid-diagram{padding:16px;background-color:#fff}</style><p>Agent 容器只能有限访问 User Workspace 目录和 Tool 目录，数据库，特别是 OAuth 密钥信息都在容器之外。Agent 如果要访问这些信息，需要走另外的受控渠道。</p><h4 id=容器网络隔离>容器网络隔离</h4><p>容器的对外网络访问都需要经过 VM 的 Sentinel 代理才能访问出去。如果 Sentinel 认为有安全风险，它会主动询问用户是否授权。但是这里的难点在于，Sentinel 如何知道这次网络访问有风险？</p><p>这是我认为 Muse 最精彩也最有技术含量的一个设计，就是利用内核级别的数据追踪（eBPF+cgroup+Security Module Hooks），识别到某一个进程在之前访问过用户数据，这时候哪怕它只是普通访问一次 HTTPS 请求都非常可疑。但是如果一个进程压根就没有访问过用户数据，那么理论上只要确保它的网络调用本身是安全的就行了。</p><pre class=mermaid-diagram>
+flowchart TB
+    subgraph Container[&#34;Runtime Container&#34;]
+        Agent[&#34;Agent Loop&#34;]
+        Python[&#34;Python Script&#34;]
+        CLI[&#34;Connector CLI&#34;]
+        NIC[&#34;Virtual Network Interface&#34;]
+
+        Agent --&gt; Python
+        Agent --&gt; CLI
+        Python --&gt; NIC
+    end
+
+    subgraph Host[&#34;VM Security Services&#34;]
+        Worker[&#34;Connector Worker&#34;]
+        Sentinel[&#34;Sentinel&#34;]
+        Auth[&#34;Credential Vault&#34;]
+        Approval[&#34;Approval Service&#34;]
+
+        Worker --&gt; Sentinel
+        Auth -.-&gt;|Inject credentials| Sentinel
+        Sentinel &lt;--&gt; Approval
+    end
+
+    NIC --&gt;|Controlled egress| Sentinel
+    CLI --&gt;|Unix Socket| Worker
+    Sentinel --&gt; Internet[&#34;Internet&#34;]
+
+    style Container fill:#fee2e2,stroke:#ef4444
+    style Host fill:#dcfce7,stroke:#16a34a
+</pre><script data-cfasync=false type=module src=/js/mermaid-init.96fad2ba2c0e4deac4d595c623e18c4945acc0a08a080d841e3e06affbee6835.js></script><style>.markdown-body pre.mermaid-diagram{padding:0;text-align:center;background-color:initial}[data-theme=dark] .markdown-body pre.mermaid-diagram{padding:16px;background-color:#fff}</style><h3 id=第三方-connector-安全>第三方 Connector 安全</h3><p>我们以 Gmail Connector 的绑定与使用为案例，来看哪些组件参与了这个过程。Gmail 这个例子最特殊，因为对于全世界很大一个人口比例来说，这是大家的身家性命所在，且不论这里面存着的信息有多值钱，它本身也是世界上很大一部分网站的登录入口。有了读取 Gmail 的权限，你肩负的不是 Gmail 本身的安全风险，还可能是整个世界的网络安全风险。所以你可以认为，Gmail 不仅仅只是一个例子，更是对一个 Agent Infra 的压力测试。</p><h4 id=connector-oauth-授权>Connector OAuth 授权</h4><p>OAuth 的流程有一个最关键的一步就是，Google 会把 authorization code 发给 callback 地址，然后 Muse VM 内的 authd 进程会把这个 code 发给 Google 换取最终的 access token ，这个 authorization code 只能使用一次。所以从架构设计上，Meta 有能力完全不碰这个最关键的 access token ，完全留在 VM 本地。</p><pre class=mermaid-diagram>
+sequenceDiagram
+    autonumber
+
+    box rgb(219,234,254) User Device
+        participant C as Muse Client
+    end
+
+    box rgb(241,245,249) Meta Shared Cloud
+        participant E as Edge Gateway
+    end
+
+    box rgb(220,252,231) Personal VM
+        participant I as Ingress Proxy
+        participant A as Authd
+    end
+
+    box rgb(254,243,199) Google Cloud
+        participant G as Google OAuth
+    end
+
+    Note over C,A: Initialize Connector
+
+    C-&gt;&gt;C: Encrypt request with Noise
+    C-&gt;&gt;E: Connect Gmail
+    E-&gt;&gt;I: Forward ciphertext
+    I-&gt;&gt;I: Decrypt request
+    I-&gt;&gt;A: Initialize OAuth flow
+    A--&gt;&gt;I: Authorization URL
+    I--&gt;&gt;E: Encrypted response
+    E--&gt;&gt;C: Forward ciphertext
+
+    Note over C,G: Google Authorization
+
+    C-&gt;&gt;G: Open Google consent page via HTTPS
+    G-&gt;&gt;G: Authenticate user
+    G--&gt;&gt;C: Request permissions
+    C-&gt;&gt;G: Grant consent
+    G--&gt;&gt;C: OAuth redirect with code and state
+
+    Note over C,A: OAuth Callback
+
+    C-&gt;&gt;E: Encrypted callback
+    E-&gt;&gt;I: Forward ciphertext
+    I-&gt;&gt;I: Decrypt callback
+    I-&gt;&gt;A: Deliver authorization code
+
+    Note over A,G: Token Exchange — Logical Flow
+
+    A--&gt;&gt;G: Exchange authorization code via HTTPS
+    G--&gt;&gt;A: Access token and optional refresh token
+
+    Note over A: Store credentials inside personal VM
+
+    A--&gt;&gt;I: Connection successful
+    I--&gt;&gt;E: Encrypted status
+    E--&gt;&gt;C: Forward ciphertext
+    C-&gt;&gt;C: Display connected account
+</pre><script data-cfasync=false type=module src=/js/mermaid-init.96fad2ba2c0e4deac4d595c623e18c4945acc0a08a080d841e3e06affbee6835.js></script><style>.markdown-body pre.mermaid-diagram{padding:0;text-align:center;background-color:initial}[data-theme=dark] .markdown-body pre.mermaid-diagram{padding:16px;background-color:#fff}</style><h4 id=connector-执行>Connector 执行</h4><p>完整的流程如下时序图所示，有几个关键点：</p><ol><li>Sentinel 负责判断 Agent 是否允许执行以及是否要求用户确认。并且，这里 Sentinel 是直接询问的用户的 Client，不经过 Agent，所以 Agent 无法通过提示词注入的方式伪造 Approval。</li><li>Gmail Worker 需要访问 Google API 获取 Gmail 内容，但是它会先问 Authd 拿到一个 Surrogate token ，这个 token 并不是真的 OAuth access token。</li><li>Gmail Worker 拿这个 token 访问 Google API，但是网络请求会经过 Sentinel 转发，而 Sentinel 会先检查这个网络请求是否合规，然后再会拿这个 Surrogate token 去问 Authd 换真正的 access token，并最终发出网络请求。</li><li>Gmail Worker 拿到最终 API 返回后，还有一层关键的敏感信息过滤，比如把 OTP 验证码邮件过滤掉等等。</li></ol><p>经过这个流程后，可以看到，不同组件负责自己的那部分工作：</p><ul><li>Sentinel 是除了 Authd 之外，唯一能够明文看到 OAuth access token 的组件，负责所有安全检查</li><li>Authd 专职负责 token 存储，和外发 Surrogate token</li><li>Gmail Worker 把 gmail 相关的业务细节封装起来，比如 Google API 格式，邮件过滤逻辑等等</li></ul><pre class=mermaid-diagram>
+sequenceDiagram
+    autonumber
+
+    box rgb(254,226,226) Runtime Sandbox
+        participant A as Hatch Agent / CLI
+    end
+
+    box rgb(220,252,231) Personal VM · Protected Services
+        participant S as Sentinel
+        participant W as Gmail Worker
+        participant D as Authd
+    end
+
+    box rgb(254,243,199) Google Cloud
+        participant G as Gmail API
+    end
+
+    rect rgb(239,246,255)
+        Note over A: User requests recent hotel emails
+        A-&gt;&gt;A: Load Gmail Skill
+        A-&gt;&gt;A: Generate tool call
+        A-&gt;&gt;S: Request Gmail search permission
+        S-&gt;&gt;S: Evaluate connector policy
+
+        alt Permission granted
+            S--&gt;&gt;A: Allow
+        else User approval required
+            S-&gt;&gt;S: Request approval via Muse Client
+            Note over S: Wait for explicit user decision
+            S--&gt;&gt;A: Return approval decision
+        else Permission denied
+            S--&gt;&gt;A: Reject and stop execution
+        end
+    end
+
+    rect rgb(240,253,244)
+        Note over A,D: Authorized Connector Execution
+        A-&gt;&gt;W: Typed arguments via Unix socket
+        W-&gt;&gt;W: Validate caller and parameters
+
+        W-&gt;&gt;D: Request Gmail credential reference
+        D-&gt;&gt;D: Verify worker identity and credential scope
+        D--&gt;&gt;W: Surrogate token
+
+        Note over W: No real OAuth token exposed
+    end
+
+    rect rgb(250,245,255)
+        Note over W,G: Network Egress Authorization
+
+        W-&gt;&gt;S: HTTP request with surrogate token
+        S-&gt;&gt;S: Validate destination and IP
+        S-&gt;&gt;S: Validate HTTP method and path
+        S-&gt;&gt;S: Validate request against approved scope
+
+        S-&gt;&gt;D: Resolve surrogate token
+        D-&gt;&gt;D: Retrieve stored OAuth credentials
+
+        opt Access token expired
+            D-&gt;&gt;G: Refresh token via Google OAuth endpoint
+            G--&gt;&gt;D: New access token
+            D-&gt;&gt;D: Update credential store
+        end
+
+        D--&gt;&gt;S: Real access token
+        S-&gt;&gt;S: Replace surrogate with real token
+    end
+
+    rect rgb(255,247,237)
+        Note over S,G: Gmail API Execution
+
+        S-&gt;&gt;G: HTTPS GET messages.list
+        G--&gt;&gt;S: Message IDs
+        S--&gt;&gt;W: Search results
+
+        loop Each selected message
+            W-&gt;&gt;S: Request message with surrogate token
+            S-&gt;&gt;S: Revalidate request and inject credential
+            S-&gt;&gt;G: HTTPS GET messages.get
+            G--&gt;&gt;S: Email content
+            S--&gt;&gt;W: API response
+        end
+    end
+
+    rect rgb(240,253,244)
+        Note over A,W: Response Sanitization
+
+        W-&gt;&gt;W: Filter one-time passcodes
+        W-&gt;&gt;W: Filter password reset links
+        W-&gt;&gt;W: Filter magic login links
+
+        W--&gt;&gt;A: Sanitized email data via Unix socket
+        A-&gt;&gt;A: Assemble model context
+        A-&gt;&gt;A: Summarize emails via inference service
+
+        Note over A: Return response to user via Noise
+    end
+</pre><script data-cfasync=false type=module src=/js/mermaid-init.96fad2ba2c0e4deac4d595c623e18c4945acc0a08a080d841e3e06affbee6835.js></script><style>.markdown-body pre.mermaid-diagram{padding:0;text-align:center;background-color:initial}[data-theme=dark] .markdown-body pre.mermaid-diagram{padding:16px;background-color:#fff}</style><h3 id=browser-安全>Browser 安全</h3><p>过去大部分的 Browser 用法就是启动一个 Chromium 进程然后通过 CDP 的方式控制。但裸 CDP 控制的问题是，太容易被通过提示词注入或者 Agent 纯自己犯傻的方式，作出危险的行为。浏览器花了20多年为了安全搞出来各种标准和协议，结果到了 2026 年发现用户根本就不是人类，而且通过 CDP 绕开了过去积累的绝大部分安全机制，其实也是很讽刺的一件事情。</p><p>Muse 并没有直接用这种简单方案，而是采用了远端 Browser VM 方案。这个设计也挺明智的，因为 Chromium 内存占用很大，VM 的内存规格不一定够它用，而它本身也并不需要常驻。所以单独的 Browser VM 可以自由控制内存规格，以及生命周期。</p><p>整体架构如下：</p><pre class=mermaid-diagram>
+flowchart TB
+    subgraph Device[&#34;User Device&#34;]
+        User[&#34;User&#34;]
+        Client[&#34;Muse Client&#34;]
+        Viewer[&#34;Remote Browser Viewer&#34;]
+
+        User --&gt; Client
+        Client --&gt; Viewer
+    end
+
+    subgraph Personal[&#34;Dedicated Personal VM&#34;]
+        subgraph Sandbox[&#34;Runtime Sandbox&#34;]
+            Agent[&#34;Hatch Agent Loop&#34;]
+            Sub[&#34;Browser Subagent&#34;]
+            Agent --&gt; Sub
+        end
+
+        subgraph Services[&#34;Protected VM Services&#34;]
+            Broker[&#34;Browser Broker&#34;]
+            Lease[&#34;Browser Lease Helper&#34;]
+            Auth[&#34;Hatch Authd&#34;]
+            Vault[(&#34;Credential Store&#34;)]
+            Safety[&#34;Safety Classifiers&#34;]
+            Stefi[&#34;Stefi Proxy&#34;]
+
+            Broker --&gt; Lease
+            Lease --&gt; Stefi
+            Auth --&gt; Vault
+            Broker &lt;--&gt; Safety
+        end
+
+        Sub &lt;--&gt;|Restricted Browser Actions| Broker
+    end
+
+    subgraph Infra[&#34;Meta Shared Infrastructure&#34;]
+        Scheduler[&#34;Browser VM Provisioning&#34;]
+        Pool[&#34;Browser VM Pool&#34;]
+
+        Scheduler --&gt; Pool
+    end
+
+    subgraph BrowserVM[&#34;Isolated Browser VM&#34;]
+        Chrome[&#34;Chromium&#34;]
+        Profile[(&#34;Browser Profile&#34;)]
+        Display[&#34;Remote Display&#34;]
+        Network[&#34;Browser Network Policy&#34;]
+
+        Chrome &lt;--&gt; Profile
+        Chrome --&gt; Display
+        Chrome --&gt; Network
+    end
+
+    Internet[&#34;External Websites&#34;]
+
+    Client &lt;--&gt;|TLS + Noise| Agent
+    Stefi --&gt;|Request lease| Scheduler
+    Pool -.-&gt;|Allocate instance| BrowserVM
+    Broker &lt;--&gt;|Controlled CDP| Chrome
+    Auth -.-&gt;|Secure credential fill| Chrome
+    Viewer &lt;--&gt;|Remote viewing and input| Display
+    Network &lt;--&gt;|HTTPS| Internet
+
+    style Device fill:#dbeafe,stroke:#2563eb
+    style Personal fill:#f0fdf4,stroke:#16a34a
+    style Sandbox fill:#fee2e2,stroke:#ef4444
+    style Services fill:#dcfce7,stroke:#16a34a
+    style Infra fill:#f1f5f9,stroke:#64748b
+    style BrowserVM fill:#f3e8ff,stroke:#9333ea,stroke-width:3px
+    style Broker fill:#2563eb,color:#fff
+    style Chrome fill:#9333ea,color:#fff
+</pre><script data-cfasync=false type=module src=/js/mermaid-init.96fad2ba2c0e4deac4d595c623e18c4945acc0a08a080d841e3e06affbee6835.js></script><style>.markdown-body pre.mermaid-diagram{padding:0;text-align:center;background-color:initial}[data-theme=dark] .markdown-body pre.mermaid-diagram{padding:16px;background-color:#fff}</style><p>一个简单的浏览器任务的时序图如下，有几个关键点：</p><ol><li>所有浏览器命令都由 Browser Broker 代理发送，Agent 无法直接控制浏览器</li><li>Browser Broker 并没有直接暴露 CDP 给 Agent，只暴露了一组有限的工具，Agent 没有直接在网页上执行 JS 脚本的能力</li><li>Agent 甚至看不到 HTML 本身，而是一个 Accessibility Tree Snapshot，降低了 Token 消耗</li><li>Browser VM 有租期管理，不用的时候就会销毁</li></ol><pre class=mermaid-diagram>
+sequenceDiagram
+    autonumber
+
+    box rgb(220,252,231) Personal VM
+        participant A as Hatch Agent
+        participant B as Browser Broker
+        participant H as Lease Helper
+    end
+
+    box rgb(241,245,249) Meta Infrastructure
+        participant S as Stefi Service
+    end
+
+    box rgb(243,232,255) Browser VM
+        participant C as Chromium
+    end
+
+    A-&gt;&gt;A: Create browser task
+    A-&gt;&gt;B: Request browser session
+
+    B-&gt;&gt;B: Check existing lease
+
+    alt No available browser
+        B-&gt;&gt;H: Request new lease
+        H-&gt;&gt;S: Allocate browser environment
+        S-&gt;&gt;C: Provision browser VM
+        C--&gt;&gt;S: Browser ready
+        S--&gt;&gt;H: Return lease information
+        H--&gt;&gt;B: Browser session ready
+    else Existing lease available
+        B-&gt;&gt;B: Reuse browser session
+    end
+
+    B-&gt;&gt;C: Establish CDP connection
+    A-&gt;&gt;B: Navigate to airline website
+    B-&gt;&gt;C: Execute navigation
+
+    C--&gt;&gt;B: Page observation
+    B--&gt;&gt;A: Accessibility tree snapshot
+
+    loop Browser interaction
+        A-&gt;&gt;B: Request permitted action
+        B-&gt;&gt;C: Execute CDP action
+        C--&gt;&gt;B: Updated page state
+        B--&gt;&gt;A: Sanitized observation
+    end
+
+    A-&gt;&gt;B: Complete browser task
+    B-&gt;&gt;H: Release browser lease
+</pre><script data-cfasync=false type=module src=/js/mermaid-init.96fad2ba2c0e4deac4d595c623e18c4945acc0a08a080d841e3e06affbee6835.js></script><style>.markdown-body pre.mermaid-diagram{padding:0;text-align:center;background-color:initial}[data-theme=dark] .markdown-body pre.mermaid-diagram{padding:16px;background-color:#fff}</style><p>Browser VM 本身是无状态的，但是用户访问网站产生的 Cookies 这些是有状态的。Muse 会把所有浏览器的存储共享到同一个 Chromium Profile 里，然后每次新的 Browser VM 都能拿到这个 Profile。</p><p>接下来的问题是 Profile 存在哪里，关于这点 Meta 自身并没有提供更多信息，但是 Chromium 自身的 Profile 是存在一个目录里的，里面有 SQLite 文件也有 LevelDB 文件。并且 Muse 支持同时启动两个 Browser VM，所以还要解决并发写入的问题。这块的工作量是比较大的，安全性可能也有一些复杂的工作要做。</p><p>但是虽然 Meta 详细列举了各种其他组件的安全机制，对于 Browser 却披露的比较少，我的猜测是这块的实现机制会比较复杂， 并且很有可能依然在演进之中，所以没有做详细的披露。</p><h2 id=常见安全疑问>常见安全疑问</h2><ol><li><p>Meta 员工是否技术上有能力进入我的个人 VM</p><p>Yes</p></li><li><p>Meta 员工进入我个人 VM 后能做哪些事情</p><ul><li>可以修改 Agent Loop 二进制</li><li>可以读取本地所有 Memory 文件 和 Workspace 文件</li><li>无法获得 Muse 聊天记录</li><li>无法获得 Connector OAuth Token</li><li>无法获得 Browser Cookies</li></ul></li><li><p>Meta 在合规框架下会获得我哪些数据？</p><p>上面的安全防护有一个最大的“漏洞”就是最终数据会明文发送给推理服务，所以理论上推理服务侧，依然有能力得到所有轨迹信息。且 Meta 的隐私条款也表示了他们会分析轨迹信息。</p></li></ol><h2 id=personal-agent-方案横向比较>Personal Agent 方案横向比较</h2><p>可以看到，在主流产品里，有公开信息证明的，把 Agent Loop 放到用户自己的 VM 的 Personal Agent 只有 Muse 一家。且它的安全性披露也是较为完整的。</p><table><thead><tr><th>Security Mechanism</th><th>Meta Muse</th><th>Claude Duet</th><th>ChatGPT Dots</th><th>Grok Bot</th><th>Perplexity Computer</th></tr></thead><tbody><tr><td>Dedicated Cloud Environment</td><td>Per User</td><td>Yes</td><td>Per Dot</td><td>Per User</td><td>Per Task</td></tr><tr><td>Agent Harness Location</td><td>Personal VM</td><td>Undisclosed</td><td>Separate from Sandbox</td><td>Server-side</td><td>Undisclosed</td></tr><tr><td>Execution Sandbox</td><td>systemd-nspawn</td><td>Yes</td><td>Yes</td><td>Firecracker</td><td>Firecracker</td></tr><tr><td>Credential Isolation</td><td>Authd</td><td>External Vault</td><td>Credential Service</td><td>Server-side</td><td>External Vault</td></tr><tr><td>Credential Injection</td><td>Sentinel</td><td>External Proxy</td><td>Secure Sign-in</td><td>Server-side MCP</td><td>Network Gateway</td></tr><tr><td>Isolated Browser VM</td><td>Yes</td><td>Yes</td><td>Undisclosed</td><td>Undisclosed</td><td>Undisclosed</td></tr><tr><td>Independent Action Review</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr><tr><td>Network Egress Control</td><td>Yes</td><td>Undisclosed</td><td>Undisclosed</td><td>Enterprise Controls</td><td>Yes</td></tr><tr><td>Kernel-level Taint Tracking</td><td>Yes</td><td>Undisclosed</td><td>Undisclosed</td><td>Undisclosed</td><td>Undisclosed</td></tr><tr><td>Confidential VM</td><td>Optional</td><td>Undisclosed</td><td>Undisclosed</td><td>Undisclosed</td><td>Undisclosed</td></tr></tbody></table><h2 id=参考资料>参考资料</h2><h3 id=meta-官方>Meta 官方</h3><ul><li><a href=https://muse.ai/blog/how-we-designed-muse>How We Designed Muse</a></li><li><a href=https://muse.ai/blog/security-and-safety-for-ai-agents-our-approach-with-muse>How We Built Safety Into Muse</a></li><li><a href=https://muse.ai/blog/securing-muse>Securing Muse: More Than $1 Million in Bug Bounties Paid Out</a></li></ul><h3 id=第三方研究>第三方研究</h3><ul><li><a href=https://rohanadwankar.github.io/posts/sandbox2.html>What&rsquo;s in a Muse?</a> · Rohan Adwankar</li><li><a href=https://mouse.dev/blog/muse-runtime-export>I asked Meta’s Muse for its filesystem and it sent me 6.8 GB</a> · Peter James</li><li><a href=https://futuresociety.ch/muse-findings/>Muse, in its own files</a> · Future Society</li><li><a href=https://note.com/shin0log/n/n5419a9e65bbd>Meta Muse 的后台任务、执行机制与交付记录实测（日文）</a> · SHINOLOG</li><li><a href=https://leescot.com/research/muse-ai-internals/>Muse AI Internals</a> · leescot.com</li><li><a href=https://mouse.dev/blog/muse-browser/>Inside Muse’s browser stack</a> · Peter James</li><li><a href=https://nebusec.ai/research/inside-meta-muse/>Inside Meta Muse: Browser, Sentinel and the Shared-Kernel Boundary</a> · NebuSec</li></ul><h3 id=其他-personal-agent-的安全架构>其他 Personal Agent 的安全架构</h3><ul><li><a href=https://claude.com/resources/articles/claude-duet-safety-privacy-and-security>Claude Duet: Safety, Privacy and Security</a> · Anthropic</li><li><a href=https://openai.com/index/how-we-build-safety-security-and-privacy-into-dots/>How We Build Safety, Security, and Privacy Into Dots</a> · OpenAI</li><li><a href=https://docs.grok.com/grok-bot/security>Grok Bot Security</a> · xAI</li><li><a href=https://www.perplexity.ai/en-GB/hub/blog/making-space-secure-and-efficient-runtimes-for-long-running-agents>Making Space: Secure and Efficient Runtimes for Long-Running Agents</a> · Perplexity</li></ul></div><div class="row middle-xs"><div class=col-xs-12></div></div><div class=row><div class=col-xs-12><br><br><p>Subscribe：<a target=_blank href=https://mailchi.mp/a1a0d59e7a19/joway><b>Mailchimp</b></a></p><br><a rel=license href=https://creativecommons.org/licenses/by-nc-nd/4.0/><img alt="Creative Commons License" style=border-width:0 src=/images/cc.png></a></div></div><div style=height:50px></div><div class=post-comments><div id=disqus_thread></div><script>(function(){var e,s=document.getElementById("disqus_thread"),t=!1;function n(){if(t)return;t=!0;var e=document.createElement("script");e.src="https://joway.disqus.com/embed.js",e.setAttribute("data-timestamp",+new Date),(document.head||document.body).appendChild(e)}if(!("IntersectionObserver"in window)){window.addEventListener("load",n);return}e=new IntersectionObserver(function(t){t.some(function(e){return e.isIntersecting})&&(e.disconnect(),n())},{rootMargin:"600px 0px"}),e.observe(s)})()</script><noscript>Please enable JavaScript to view the
+<a href=https://disqus.com/?ref_noscript>comments powered by Disqus.</a></noscript></div><div class=site-footer></div></div></div></article><script>document.addEventListener("DOMContentLoaded",function(){const e=document.getElementById("disqus_thread");if(!e)return;const t=new MutationObserver(function(n){n.forEach(function(){const s=e.getElementsByTagName("iframe");if(s.length>1){const n=s[1];for(;e.firstChild;)e.removeChild(e.firstChild);e.appendChild(n),t.disconnect()}})});t.observe(e,{childList:!0,subtree:!0})})</script></body></html>
